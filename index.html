@@ -98,15 +98,16 @@
   .seg button.active[data-type="lose"]{background:var(--lose);color:#fff;box-shadow:0 2px 6px rgba(47,143,107,.3)}
 
   .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-  input[type="date"], #note, .amount-wrap{
+  input[type="date"], input[type="time"], #note, .amount-wrap{
     border:1px solid var(--line);background:#faf9f6;border-radius:13px;
     font-size:15px;color:var(--ink);font-family:inherit;
     outline:none;transition:border-color .15s, background .15s;
   }
-  input[type="date"], #note{padding:12px 14px;width:100%;min-width:0}
-  input[type="date"]:focus, #note:focus, .amount-wrap:focus-within{
+  input[type="date"], input[type="time"], #note{padding:12px 14px;width:100%;min-width:0}
+  input[type="date"]:focus, input[type="time"]:focus, #note:focus, .amount-wrap:focus-within{
     border-color:#cfcbc3;background:#fff;
   }
+  .amount-row{margin-bottom:10px}
   .amount-wrap{display:flex;align-items:center;gap:6px;padding:0 14px}
   .amount-wrap span{color:var(--muted);font-size:15px}
   .amount-wrap input{
@@ -247,10 +248,11 @@
     </div>
     <div class="form-grid">
       <input type="date" id="date">
-      <div class="amount-wrap">
-        <span>¥</span>
-        <input id="amount" inputmode="decimal" placeholder="0" autocomplete="off">
-      </div>
+      <input type="time" id="time">
+    </div>
+    <div class="amount-wrap amount-row">
+      <span>¥</span>
+      <input id="amount" inputmode="decimal" placeholder="0" autocomplete="off">
     </div>
     <input id="note" type="text" placeholder="备注（可选，如：东风场 / 老王、小李）" maxlength="40">
     <button class="primary" id="saveBtn">保存记录</button>
@@ -381,9 +383,19 @@
   }
 
   /* ---------- 明细列表 ---------- */
+  function recordTime(r){
+    if(r.time) return r.time;
+    if(r.createdAt){
+      var d = new Date(r.createdAt);
+      return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    return '';
+  }
+
   function renderList(){
     var list = byMonth(viewYear, viewMonth).slice().sort(function(a,b){
-      return b.date.localeCompare(a.date) || ((b.createdAt||0) - (a.createdAt||0));
+      return (b.date + ' ' + (recordTime(b) || '00:00')).localeCompare(a.date + ' ' + (recordTime(a) || '00:00'))
+        || ((b.createdAt||0) - (a.createdAt||0));
     });
 
     var wrap = $('#list');
@@ -410,7 +422,8 @@
       dateEl.textContent = (d.getMonth()+1) + '月' + d.getDate() + '日';
       var wk = document.createElement('span');
       wk.className = 'record-week';
-      wk.textContent = WEEK[d.getDay()];
+      var t = recordTime(r);
+      wk.textContent = WEEK[d.getDay()] + (t ? ' · ' + t : '');
       dateEl.appendChild(wk);
       left.appendChild(dateEl);
 
@@ -505,12 +518,14 @@
       return;
     }
     var date = $('#date').value || dateStr(new Date());
+    var time = $('#time').value || '';
     var note = $('#note').value.trim();
     var signed = Math.round(amount * 100) / 100 * (formType === 'win' ? 1 : -1);
 
     records.push({
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2),
       date: date,
+      time: time,
       amount: signed,
       note: note,
       createdAt: Date.now()
@@ -582,6 +597,7 @@
 
   /* ---------- 事件绑定 ---------- */
   $('#date').value = dateStr(today);
+  $('#time').value = pad(today.getHours()) + ':' + pad(today.getMinutes());
 
   document.querySelectorAll('#typeSeg button').forEach(function(b){
     b.addEventListener('click', function(){ setFormType(b.dataset.type); });

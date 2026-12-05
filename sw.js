@@ -1,5 +1,5 @@
 /* 麻将账本 - 离线缓存 */
-const CACHE = 'mahjong-ledger-v1';
+const CACHE = 'mahjong-ledger-v2';
 const ASSETS = [
   './',
   './index.html',

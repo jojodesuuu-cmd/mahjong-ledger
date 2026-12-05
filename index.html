@@ -150,6 +150,18 @@
   .empty{text-align:center;color:var(--muted);font-size:14px;padding:26px 0 18px}
   .empty span{display:block;font-size:30px;margin-bottom:8px;opacity:.5}
 
+  /* ---------- 收支总结 ---------- */
+  .summary-block + .summary-block{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+  .summary-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:10px}
+  .summary-title em{
+    font-style:normal;font-size:11px;font-weight:500;color:var(--muted);
+    background:#f4f2ee;border-radius:999px;padding:2px 8px;
+  }
+  .summary-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .summary-stats span{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  .summary-stats b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .summary-meta{margin-top:9px;font-size:12px;color:var(--muted)}
+
   /* ---------- 年度总览 ---------- */
   .year-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
   .year-chip{
@@ -199,6 +211,31 @@
     <div class="hero-foot">
       <div><span>本年</span><b id="yearTotal">0</b></div>
       <div><span>累计</span><b id="allTotal">0</b></div>
+    </div>
+  </section>
+
+  <section class="card summary-card">
+    <div class="card-head">
+      <h2>收支总结</h2>
+      <span>跟随上方月份</span>
+    </div>
+    <div class="summary-block" id="monthSummary">
+      <div class="summary-title"><span class="summary-name"></span><em>月度</em></div>
+      <div class="summary-stats">
+        <div><span>赢钱</span><b class="win" data-f="win">0</b></div>
+        <div><span>输钱</span><b class="lose" data-f="lose">0</b></div>
+        <div><span>结余</span><b data-f="net">0</b></div>
+      </div>
+      <div class="summary-meta"></div>
+    </div>
+    <div class="summary-block" id="yearSummary">
+      <div class="summary-title"><span class="summary-name"></span><em>年度</em></div>
+      <div class="summary-stats">
+        <div><span>赢钱</span><b class="win" data-f="win">0</b></div>
+        <div><span>输钱</span><b class="lose" data-f="lose">0</b></div>
+        <div><span>结余</span><b data-f="net">0</b></div>
+      </div>
+      <div class="summary-meta"></div>
     </div>
   </section>
 
@@ -288,7 +325,7 @@
     return records.filter(function(r){ return r.date.slice(0,7) === p; });
   }
   function byYear(y){
-    var p = String(y) + '-';
+    var p = String(y);
     return records.filter(function(r){ return r.date.slice(0,4) === p; });
   }
 
@@ -314,6 +351,33 @@
     var aEl = $('#allTotal');
     aEl.textContent = fmt(aTotal);
     aEl.className = cls(aTotal);
+  }
+
+  /* ---------- 收支总结 ---------- */
+  function stats(list){
+    var win = 0, lose = 0, winCount = 0;
+    list.forEach(function(r){
+      if(r.amount > 0){ win += r.amount; winCount++; }
+      else if(r.amount < 0){ lose += -r.amount; }
+    });
+    return { win: win, lose: lose, net: win - lose, count: list.length, winCount: winCount };
+  }
+
+  function fillSummary(el, name, list){
+    var s = stats(list);
+    el.querySelector('.summary-name').textContent = name;
+    el.querySelector('[data-f="win"]').textContent = fmt(s.win);
+    el.querySelector('[data-f="lose"]').textContent = fmt(-s.lose);
+    var netEl = el.querySelector('[data-f="net"]');
+    netEl.textContent = fmt(s.net);
+    netEl.className = cls(s.net);
+    var rate = s.count ? Math.round(s.winCount / s.count * 100) : 0;
+    el.querySelector('.summary-meta').textContent = '共 ' + s.count + ' 场 · 胜率 ' + rate + '%';
+  }
+
+  function renderSummary(){
+    fillSummary($('#monthSummary'), viewYear + '年' + (viewMonth + 1) + '月', byMonth(viewYear, viewMonth));
+    fillSummary($('#yearSummary'), viewYear + '年', byYear(viewYear));
   }
 
   /* ---------- 明细列表 ---------- */
@@ -420,6 +484,7 @@
 
   function renderAll(){
     renderHero();
+    renderSummary();
     renderList();
     renderYearGrid();
   }

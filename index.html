@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1412">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="麻将账本">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>麻将账本</title>
+<style>
+  :root{
+    --bg:#f6f5f2;
+    --card:#ffffff;
+    --ink:#1f2328;
+    --muted:#8a8f98;
+    --line:#ececea;
+    --win:#d9483f;
+    --win-bg:#fcefed;
+    --lose:#2f8f6b;
+    --lose-bg:#eaf5f0;
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  .shell{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  header{padding:2px 4px 0}
+  header h1{font-size:23px;margin:0;letter-spacing:.5px}
+  header p{margin:5px 0 0;color:var(--muted);font-size:13px}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow:0 1px 2px rgba(20,20,20,.03);
+  }
+
+  /* ---------- 顶部汇总 ---------- */
+  .hero{
+    background:radial-gradient(120% 140% at 100% 0%, #4a1f18 0%, #241311 45%, #17100f 100%);
+    border:none;
+    color:#fff;
+    padding:20px;
+  }
+  .month-nav{display:flex;align-items:center;justify-content:space-between}
+  .month-nav .nav-btn{
+    width:34px;height:34px;border-radius:50%;
+    border:none;background:rgba(255,255,255,.1);color:#fff;
+    font-size:18px;line-height:1;cursor:pointer;
+    display:grid;place-items:center;transition:background .15s;
+  }
+  .month-nav .nav-btn:active{background:rgba(255,255,255,.22)}
+  .month-label{font-size:14px;letter-spacing:1.5px;color:rgba(255,255,255,.85)}
+  .big-number{
+    font-size:46px;font-weight:700;letter-spacing:-1px;line-height:1.15;
+    font-variant-numeric:tabular-nums;margin:10px 0 2px;
+  }
+  .month-sub{font-size:13px;color:rgba(255,255,255,.55)}
+  .hero-foot{
+    display:flex;gap:10px;margin-top:18px;padding-top:14px;
+    border-top:1px solid rgba(255,255,255,.1);
+  }
+  .hero-foot > div{flex:1}
+  .hero-foot span{display:block;font-size:12px;color:rgba(255,255,255,.5);margin-bottom:3px}
+  .hero-foot b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+  .hero .win{color:#ff9d92}
+  .hero .lose{color:#8ad9b4}
+  .hero .zero{color:#fff}
+
+  .win{color:var(--win)}
+  .lose{color:var(--lose)}
+  .zero{color:var(--muted)}
+
+  /* ---------- 记一笔 ---------- */
+  .add-card h2{font-size:16px;margin:0 0 12px}
+  .seg{
+    display:grid;grid-template-columns:1fr 1fr;gap:4px;
+    background:#f1f0ec;padding:4px;border-radius:14px;margin-bottom:12px;
+  }
+  .seg button{
+    appearance:none;border:none;background:transparent;
+    padding:10px;border-radius:11px;
+    font-size:15px;font-weight:600;color:var(--muted);
+    font-family:inherit;cursor:pointer;transition:all .18s;
+  }
+  .seg button.active[data-type="win"]{background:var(--win);color:#fff;box-shadow:0 2px 6px rgba(217,72,63,.3)}
+  .seg button.active[data-type="lose"]{background:var(--lose);color:#fff;box-shadow:0 2px 6px rgba(47,143,107,.3)}
+
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  input[type="date"], #note, .amount-wrap{
+    border:1px solid var(--line);background:#faf9f6;border-radius:13px;
+    font-size:15px;color:var(--ink);font-family:inherit;
+    outline:none;transition:border-color .15s, background .15s;
+  }
+  input[type="date"], #note{padding:12px 14px;width:100%;min-width:0}
+  input[type="date"]:focus, #note:focus, .amount-wrap:focus-within{
+    border-color:#cfcbc3;background:#fff;
+  }
+  .amount-wrap{display:flex;align-items:center;gap:6px;padding:0 14px}
+  .amount-wrap span{color:var(--muted);font-size:15px}
+  .amount-wrap input{
+    border:none;background:transparent;outline:none;
+    padding:12px 0;font-size:17px;font-weight:600;flex:1;min-width:0;
+    font-family:inherit;color:var(--ink);font-variant-numeric:tabular-nums;
+  }
+  #note{margin-bottom:12px}
+  .primary{
+    width:100%;border:none;border-radius:14px;padding:14px;
+    font-size:16px;font-weight:600;background:#1e1b1a;color:#fff;
+    font-family:inherit;cursor:pointer;transition:transform .12s, background .15s;
+  }
+  .primary:active{transform:scale(.985);background:#000}
+
+  /* ---------- 明细 ---------- */
+  .card-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+  .card-head h2{font-size:16px;margin:0;font-weight:600}
+  .card-head span{font-size:12px;color:var(--muted)}
+
+  .record{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:12px 0;border-bottom:1px solid var(--line);
+  }
+  .record:last-child{border-bottom:none;padding-bottom:2px}
+  .record-date{font-size:15px;font-weight:600}
+  .record-week{font-size:12px;color:var(--muted);font-weight:400;margin-left:6px}
+  .record-note{
+    font-size:12.5px;color:var(--muted);margin-top:3px;
+    max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .record-right{display:flex;align-items:center;gap:4px}
+  .record-amount{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  .delete{
+    border:none;background:transparent;color:#c8c6c1;
+    font-size:20px;line-height:1;cursor:pointer;
+    padding:2px 5px;border-radius:8px;font-family:inherit;
+  }
+  .delete:hover{color:var(--win);background:var(--win-bg)}
+
+  .empty{text-align:center;color:var(--muted);font-size:14px;padding:26px 0 18px}
+  .empty span{display:block;font-size:30px;margin-bottom:8px;opacity:.5}
+
+  /* ---------- 年度总览 ---------- */
+  .year-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .year-chip{
+    appearance:none;border:1px solid transparent;background:#faf9f6;
+    border-radius:14px;padding:10px 6px;
+    display:flex;flex-direction:column;gap:3px;align-items:center;
+    cursor:pointer;font-family:inherit;transition:all .15s;
+  }
+  .year-chip .chip-month{font-size:11.5px;color:var(--muted)}
+  .year-chip .chip-amount{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+  .year-chip.active{border-color:#1e1b1a;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .year-chip.empty .chip-amount{color:#d4d2cc;font-weight:500}
+
+  footer{display:flex;justify-content:center;gap:18px;padding:2px 0 6px}
+  footer button, footer label{
+    background:none;border:none;color:var(--muted);font-size:12.5px;
+    cursor:pointer;font-family:inherit;padding:4px;
+  }
+  footer button:hover, footer label:hover{color:var(--ink)}
+  #importFile{display:none}
+
+  #toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);
+    background:#1e1b1a;color:#fff;padding:10px 18px;border-radius:999px;
+    font-size:13.5px;opacity:0;pointer-events:none;transition:all .22s;
+    z-index:10;white-space:nowrap;max-width:90vw;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <h1>麻将账本</h1>
+    <p>记下每一场输赢，心里有数</p>
+  </header>
+
+  <section class="card hero" id="hero">
+    <div class="month-nav">
+      <button class="nav-btn" id="prevMonth" aria-label="上个月">‹</button>
+      <span class="month-label" id="monthLabel"></span>
+      <button class="nav-btn" id="nextMonth" aria-label="下个月">›</button>
+    </div>
+    <div class="big-number" id="monthTotal">0</div>
+    <div class="month-sub" id="monthSub"></div>
+    <div class="hero-foot">
+      <div><span>本年</span><b id="yearTotal">0</b></div>
+      <div><span>累计</span><b id="allTotal">0</b></div>
+    </div>
+  </section>
+
+  <section class="card add-card">
+    <h2>记一笔</h2>
+    <div class="seg" id="typeSeg">
+      <button type="button" data-type="win">赢钱</button>
+      <button type="button" data-type="lose">输钱</button>
+    </div>
+    <div class="form-grid">
+      <input type="date" id="date">
+      <div class="amount-wrap">
+        <span>¥</span>
+        <input id="amount" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+    </div>
+    <input id="note" type="text" placeholder="备注（可选，如：东风场 / 老王、小李）" maxlength="40">
+    <button class="primary" id="saveBtn">保存记录</button>
+  </section>
+
+  <section class="card" id="detailCard">
+    <div class="card-head">
+      <h2>明细</h2>
+      <span id="countLabel"></span>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 id="yearTitle"></h2>
+      <span>点击月份查看</span>
+    </div>
+    <div class="year-grid" id="yearGrid"></div>
+  </section>
+
+  <footer>
+    <button id="exportBtn">导出备份</button>
+    <label for="importFile">导入备份</label>
+    <input type="file" id="importFile" accept="application/json,.json">
+  </footer>
+
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var STORE_KEY = 'mahjong-ledger-v1';
+  var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+  var today = new Date();
+  var records = loadRecords();
+  var viewYear = today.getFullYear();
+  var viewMonth = today.getMonth();
+  var formType = 'win';
+  var toastTimer = null;
+
+  function $(sel){ return document.querySelector(sel); }
+
+  function loadRecords(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(arr)) return [];
+      return arr.filter(function(r){
+        return r && typeof r.date === 'string' && typeof r.amount === 'number' && isFinite(r.amount);
+      });
+    }catch(e){ return []; }
+  }
+
+  function save(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(records)); }catch(e){ toast('保存失败：浏览器存储不可用'); }
+  }
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function dateStr(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+
+  function fmt(n){
+    var abs = Math.abs(n).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    return n > 0 ? '+' + abs : n < 0 ? '−' + abs : abs;
+  }
+  function cls(n){ return n > 0 ? 'win' : n < 0 ? 'lose' : 'zero'; }
+  function sum(list){ return list.reduce(function(a,r){ return a + r.amount; }, 0); }
+  function byMonth(y,m){
+    var p = y + '-' + pad(m+1);
+    return records.filter(function(r){ return r.date.slice(0,7) === p; });
+  }
+  function byYear(y){
+    var p = String(y) + '-';
+    return records.filter(function(r){ return r.date.slice(0,4) === p; });
+  }
+
+  /* ---------- 顶部汇总 ---------- */
+  function renderHero(){
+    var list = byMonth(viewYear, viewMonth);
+    var total = sum(list);
+
+    $('#monthLabel').textContent = viewYear + '年' + (viewMonth + 1) + '月';
+
+    var big = $('#monthTotal');
+    big.textContent = fmt(total);
+    big.className = 'big-number ' + cls(total);
+
+    var label = total > 0 ? '本月净赢' : total < 0 ? '本月净输' : '本月合计';
+    $('#monthSub').textContent = label + ' · 共 ' + list.length + ' 场';
+
+    var yTotal = sum(byYear(viewYear));
+    var aTotal = sum(records);
+    var yEl = $('#yearTotal');
+    yEl.textContent = fmt(yTotal);
+    yEl.className = cls(yTotal);
+    var aEl = $('#allTotal');
+    aEl.textContent = fmt(aTotal);
+    aEl.className = cls(aTotal);
+  }
+
+  /* ---------- 明细列表 ---------- */
+  function renderList(){
+    var list = byMonth(viewYear, viewMonth).slice().sort(function(a,b){
+      return b.date.localeCompare(a.date) || ((b.createdAt||0) - (a.createdAt||0));
+    });
+
+    var wrap = $('#list');
+    wrap.innerHTML = '';
+    $('#countLabel').textContent = list.length ? list.length + ' 条记录' : '';
+
+    if(!list.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.innerHTML = '<span>🀄</span>这个月还没有记录';
+      wrap.appendChild(empty);
+      return;
+    }
+
+    list.forEach(function(r){
+      var d = new Date(r.date + 'T00:00:00');
+
+      var row = document.createElement('div');
+      row.className = 'record';
+
+      var left = document.createElement('div');
+      var dateEl = document.createElement('div');
+      dateEl.className = 'record-date';
+      dateEl.textContent = (d.getMonth()+1) + '月' + d.getDate() + '日';
+      var wk = document.createElement('span');
+      wk.className = 'record-week';
+      wk.textContent = WEEK[d.getDay()];
+      dateEl.appendChild(wk);
+      left.appendChild(dateEl);
+
+      if(r.note){
+        var note = document.createElement('div');
+        note.className = 'record-note';
+        note.textContent = r.note;
+        left.appendChild(note);
+      }
+
+      var right = document.createElement('div');
+      right.className = 'record-right';
+
+      var amt = document.createElement('span');
+      amt.className = 'record-amount ' + cls(r.amount);
+      amt.textContent = fmt(r.amount);
+
+      var del = document.createElement('button');
+      del.className = 'delete';
+      del.type = 'button';
+      del.title = '删除';
+      del.textContent = '×';
+      del.addEventListener('click', function(){
+        if(confirm('删除这条记录？')){
+          records = records.filter(function(x){ return x.id !== r.id; });
+          save();
+          renderAll();
+        }
+      });
+
+      right.appendChild(amt);
+      right.appendChild(del);
+      row.appendChild(left);
+      row.appendChild(right);
+      wrap.appendChild(row);
+    });
+  }
+
+  /* ---------- 年度总览 ---------- */
+  function renderYearGrid(){
+    $('#yearTitle').textContent = viewYear + ' 年总览';
+    var grid = $('#yearGrid');
+    grid.innerHTML = '';
+
+    for(var m = 0; m < 12; m++){
+      (function(m){
+        var t = sum(byMonth(viewYear, m));
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'year-chip' + (m === viewMonth ? ' active' : '') + (t === 0 ? ' empty' : '');
+
+        var label = document.createElement('span');
+        label.className = 'chip-month';
+        label.textContent = (m+1) + '月';
+
+        var val = document.createElement('b');
+        val.className = 'chip-amount ' + cls(t);
+        val.textContent = t === 0 ? '—' : fmt(t);
+
+        chip.appendChild(label);
+        chip.appendChild(val);
+        chip.addEventListener('click', function(){
+          viewMonth = m;
+          renderAll();
+          $('#hero').scrollIntoView({ behavior:'smooth', block:'start' });
+        });
+        grid.appendChild(chip);
+      })(m);
+    }
+  }
+
+  function renderAll(){
+    renderHero();
+    renderList();
+    renderYearGrid();
+  }
+
+  /* ---------- 记一笔 ---------- */
+  function setFormType(t){
+    formType = t;
+    document.querySelectorAll('#typeSeg button').forEach(function(b){
+      b.classList.toggle('active', b.dataset.type === t);
+    });
+  }
+
+  function addRecord(){
+    var amount = parseFloat($('#amount').value.replace(/,/g, '').trim());
+    if(!isFinite(amount) || amount <= 0){
+      toast('请输入有效金额');
+      $('#amount').focus();
+      return;
+    }
+    var date = $('#date').value || dateStr(new Date());
+    var note = $('#note').value.trim();
+    var signed = Math.round(amount * 100) / 100 * (formType === 'win' ? 1 : -1);
+
+    records.push({
+      id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2),
+      date: date,
+      amount: signed,
+      note: note,
+      createdAt: Date.now()
+    });
+    save();
+
+    var parts = date.split('-').map(Number);
+    viewYear = parts[0];
+    viewMonth = parts[1] - 1;
+
+    $('#amount').value = '';
+    $('#note').value = '';
+    renderAll();
+    toast(formType === 'win' ? '已记下这笔赢钱 🎉' : '已记下这笔输钱');
+  }
+
+  /* ---------- 提示 ---------- */
+  function toast(msg){
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 1800);
+  }
+
+  /* ---------- 备份 ---------- */
+  function exportData(){
+    if(!records.length){ toast('还没有记录可导出'); return; }
+    var payload = { app:'mahjong-ledger', exportedAt:new Date().toISOString(), records:records };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '麻将账本备份-' + dateStr(new Date()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    toast('备份已导出');
+  }
+
+  function importData(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var data = JSON.parse(reader.result);
+        var arr = Array.isArray(data) ? data : data.records;
+        if(!Array.isArray(arr)) throw new Error('bad format');
+        var ids = {};
+        records.forEach(function(r){ ids[r.id] = true; });
+        var added = 0;
+        arr.forEach(function(r){
+          if(r && typeof r.date === 'string' && typeof r.amount === 'number' && isFinite(r.amount)){
+            if(!r.id || ids[r.id]) return;
+            ids[r.id] = true;
+            records.push(r);
+            added++;
+          }
+        });
+        save();
+        renderAll();
+        toast('已导入 ' + added + ' 条记录');
+      }catch(e){
+        toast('导入失败：文件格式不对');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  $('#date').value = dateStr(today);
+
+  document.querySelectorAll('#typeSeg button').forEach(function(b){
+    b.addEventListener('click', function(){ setFormType(b.dataset.type); });
+  });
+
+  $('#saveBtn').addEventListener('click', addRecord);
+  ['#amount', '#note'].forEach(function(sel){
+    $(sel).addEventListener('keydown', function(e){
+      if(e.key === 'Enter') addRecord();
+    });
+  });
+
+  $('#prevMonth').addEventListener('click', function(){
+    viewMonth--;
+    if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+    renderAll();
+  });
+  $('#nextMonth').addEventListener('click', function(){
+    viewMonth++;
+    if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+    renderAll();
+  });
+
+  $('#exportBtn').addEventListener('click', exportData);
+  $('#importFile').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0];
+    if(f) importData(f);
+    e.target.value = '';
+  });
+
+  setFormType('win');
+  renderAll();
+
+  /* 离线可用（PWA），file:// 打开时自动跳过 */
+  if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('./sw.js').catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>

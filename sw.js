@@ -1,5 +1,5 @@
 /* 麻将账本 - 离线缓存 */
-const CACHE = 'mahjong-ledger-v8';
+const CACHE = 'mahjong-ledger-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -27,6 +27,21 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  // 页面：优先联网拿最新版本，断网时才用缓存
+  const isPage = event.request.mode === 'navigate' || event.request.destination === 'document';
+  if (isPage) {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        return res;
+      }).catch(() => caches.match(event.request).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // 其他资源：缓存优先
   event.respondWith(
     caches.match(event.request).then((hit) => {
       if (hit) return hit;
@@ -34,7 +49,7 @@ self.addEventListener('fetch', (event) => {
         const copy = res.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
         return res;
-      }).catch(() => caches.match('./index.html'));
+      });
     })
   );
 });
